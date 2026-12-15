@@ -56,8 +56,9 @@ previously compacted messages. Old index records and narrative summaries remain 
 than being replayed into automatic summaries. `CONTEXTFOLD_COMPACT=native` opts back into Pi's stock
 behavior.
 
-At this stage compaction removes the raw messages from live context. What survives is the index
-and Pi's session file, both on disk and both reachable through `recall_folded`. The loss is bounded
+At this stage compaction removes the raw messages from live context. Protected tool results'
+text is included verbatim in `det` summaries, including after repeated compactions. Other details
+remain in the index and Pi's session file, reachable through `recall_folded`. The loss is bounded
 and reversible rather than lossy and final. There is no paraphrase step and nothing that can
 hallucinate. The extension warns you after a second forced compaction. Consider running a handoff
 well before that, at a task finish line.
@@ -367,7 +368,7 @@ shadowing when it applies.
 | `CONTEXTFOLD_BUDGET_FRACTION` | `0.75` | Budget = this fraction of the context window… |
 | `CONTEXTFOLD_BUDGET_CAP` | `200000` | …capped at this absolute ceiling (attention degrades at absolute depth). `0`/`off` disables. |
 | `CONTEXTFOLD_TAIL` | `20000` | Protected-tail target: the newest ~N tokens never fold (clamped to half the budget). |
-| `CONTEXTFOLD_PROTECTED_TOOL_RESULTS` | _(empty)_ | Comma-separated, case-sensitive tool names whose results are excluded from future folds, e.g. `activate_skill`. |
+| `CONTEXTFOLD_PROTECTED_TOOL_RESULTS` | _(empty)_ | Comma-separated, case-sensitive tool names whose results are excluded from future folds and included in `det` summaries, e.g. `activate_skill`. |
 | `CONTEXTFOLD_CACHE_EXPIRY` | `off` | Fold eligible blocks outside the protected tail when the model-declared prompt-cache TTL has elapsed before a request. |
 | `CONTEXTFOLD_CACHE_TTL_MS` | `0` | Fallback TTL when the model declares none; `0`/`auto` uses model metadata. Set it long: a short value folds warm caches. |
 | `CONTEXTFOLD_COMPACT` | `det` | Hard-compaction answer: `det` = deterministic seed-index summary; `native` = Pi stock. |
@@ -380,7 +381,10 @@ shadowing when it applies.
 
 Set **Protected tool results** in Settings or use
 `CONTEXTFOLD_PROTECTED_TOOL_RESULTS=activate_skill` to keep those results raw. The setting does
-not undo previously frozen folds; use `unfold` for those. Hard compaction remains separate.
+not undo previously frozen folds; use `unfold` for those. During `det` compaction, protected
+results are carried as text in the summary, not as tool messages; non-text content cannot be
+preserved there. Protected text consumes context space and can limit compaction. Native compaction
+does not honor this setting, and a failure in the `det` hook falls back to native compaction.
 
 The **Cache inactivity warning (minutes)** menu row names the selected Pi provider. Edits to
 that row save a provider-specific override. Unconfigured providers use the fallback above.

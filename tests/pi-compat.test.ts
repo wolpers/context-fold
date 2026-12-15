@@ -88,6 +88,67 @@ async function compact(h: ReturnType<typeof load>, sm: SessionManager) {
 }
 
 describe("Pi 0.87 compatibility", () => {
+	it("carries configured results verbatim through repeated compactions and honors later edits", async () => {
+		vi.stubEnv("CONTEXTFOLD_PROTECTED_TOOL_RESULTS", "read,activate_skill");
+		const { sm, target, append } = fixture();
+		const h = load(sm);
+		const original = (sm.getEntry(target) as any).message.content[0].text as string;
+		const first = await compact(h, sm);
+		expect(first.split(original)).toHaveLength(2);
+		expect(first).toContain("### read (r:old)");
+
+		append(assistantText("continuing"));
+		append(user("next"));
+		const second = await compact(h, sm);
+		expect(second.split(original)).toHaveLength(2);
+		expect(second.match(/### read \(r:old\)/g)).toHaveLength(1);
+
+		const replacement = "updated protected result\n  keep whitespace";
+		sm.appendContextEdit(target, { content: replacement });
+		append(assistantText("continuing after edit"));
+		append(user("next"));
+		const edited = await compact(h, sm);
+		expect(edited).toContain(replacement);
+		expect(edited).not.toContain(original);
+
+		sm.appendContextEdit(target, null);
+		append(assistantText("continuing after omission"));
+		append(user("next"));
+		const omitted = await compact(h, sm);
+		expect(omitted).not.toContain(replacement);
+		expect(omitted).not.toContain("## Protected tool results");
+	});
+
+	it("does not copy protected results that remain beyond the kept boundary", async () => {
+		vi.stubEnv("CONTEXTFOLD_PROTECTED_TOOL_RESULTS", "activate_skill");
+		const { sm, append } = fixture();
+		const kept = append(assistantWithCalls([{ id: "skill", name: "activate_skill" }]));
+		const body = "retained skill content";
+		append(toolResult("skill", body, "activate_skill"));
+		const h = load(sm);
+		const result = await h.invoke("session_before_compact", {
+			preparation: { messagesToSummarize: [], turnPrefixMessages: [], tokensBefore: 100, firstKeptEntryId: kept },
+			branchEntries: sm.getBranch(),
+		});
+		expect(result.compaction.summary).not.toContain(body);
+		expect(result.compaction.summary).not.toContain("## Protected tool results");
+	});
+
+	it("carries only results whose exact tool names are configured", async () => {
+		vi.stubEnv("CONTEXTFOLD_PROTECTED_TOOL_RESULTS", "activate_skill, read");
+		const { sm, append } = fixture();
+		append(assistantWithCalls([{ id: "skill", name: "activate_skill" }, { id: "other", name: "search" }]));
+		append(toolResult("skill", "skill result body", "activate_skill"));
+		append(toolResult("other", "unprotected result body", "search"));
+		append(assistantText("done"));
+		append(user("continue"));
+		const summary = await compact(load(sm), sm);
+		const protectedSection = summary.split("## Protected tool results")[1];
+		expect(protectedSection).toContain("### read (r:old)");
+		expect(protectedSection).toContain("### activate_skill (r:skill)\nskill result body");
+		expect(protectedSection).not.toContain("unprotected result body");
+	});
+
 	it("preserves system sections and tool deltas in place through real runner dispatch", async () => {
 		const { sm } = fixture();
 		const entries = sm.getEntries();

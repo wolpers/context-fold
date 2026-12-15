@@ -145,4 +145,16 @@ describe("compact index record + deterministic summary", () => {
 		expect(summary).toContain("deterministic seed index");
 		expect(summary).toContain(file);
 	});
+
+	it("renders each protected result once by block id, using the latest text", () => {
+		dir = mkdtempSync(join(tmpdir(), "contextfold-compact-"));
+		const [result] = linearize([toolResult("skill", "older", "activate_skill")]);
+		const summary = renderDetCompactionSummary({
+			records: [],
+			protectedResults: [result, { ...result, text: "  latest\ntext  " }],
+		});
+		expect(summary).toContain("### activate_skill (r:skill)\n  latest\ntext  ");
+		expect(summary).not.toContain("older");
+		expect(summary.match(/### activate_skill \(r:skill\)/g)).toHaveLength(1);
+	});
 });

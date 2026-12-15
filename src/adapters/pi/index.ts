@@ -478,8 +478,16 @@ export default function contextFold(pi: ExtensionAPI): void {
 			] as unknown as CoreAgentMessage[];
 			// Rebuild prior compacted evidence from raw branch entries with their current edits.
 			// An old index or summary can otherwise reintroduce omitted/replaced content.
-			const blocks = compactionHistory(branch, prep.firstKeptEntryId)
-				?? reviseBlocks(linearize(leaving), contextRevisions(branch));
+			const protectedNames = configFromEnv(savedSettings).protectedToolResults ?? DEFAULT_CONFIG.protectedToolResults;
+			const history = compactionHistory(branch, prep.firstKeptEntryId);
+			if (!history && protectedNames.length)
+				process.stderr.write("[context-fold] det compaction: kept boundary not found; previously compacted protected results may be missing\n");
+			const blocks = history ?? reviseBlocks(linearize(leaving), contextRevisions(branch));
+			const protectedResults = blocks.filter(b =>
+				b.kind === "tool_result" && b.toolName !== undefined && protectedNames.includes(b.toolName),
+			);
+			if (protectedResults.some(b => b.opaque))
+				process.stderr.write("[context-fold] det compaction: protected tool results contain non-text content that cannot be preserved in the summary\n");
 			// Record-at-compaction: blocks leaving live history that never folded get codes and fold
 			// records too — the compact record below then carries recovery spans for the whole span,
 			// and recall resolves them from the ledger.
@@ -509,6 +517,7 @@ export default function contextFold(pi: ExtensionAPI): void {
 			const summary = renderDetCompactionSummary({
 				records: [compactRecord],
 				sessionFilePath: ctx.sessionManager.getSessionFile?.(),
+				protectedResults,
 			});
 			if (debug)
 				process.stderr.write(`[context-fold] det compaction: ${prep.tokensBefore} tok summarized deterministically (no model)\n`);

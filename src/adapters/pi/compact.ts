@@ -11,6 +11,7 @@
  * Pure rendering: no Pi imports, no disk, no clock. Fully unit-testable.
  */
 import type { SeedIndexRecord } from "../../core/index/seed-index";
+import type { WireBlock } from "../../core/block";
 
 const CAP_USER = 12;
 const CAP_FILES = 40;
@@ -24,6 +25,8 @@ export interface DetCompactionInput {
 	/** The session's JSONL file — the append-only ledger holding every raw payload (named so the
 	 *  agent can grep it directly if tools allow). */
 	sessionFilePath?: string;
+	/** Protected results from the compacted portion of the active branch. */
+	protectedResults?: WireBlock[];
 }
 
 export function renderDetCompactionSummary(input: DetCompactionInput): string {
@@ -67,6 +70,11 @@ export function renderDetCompactionSummary(input: DetCompactionInput): string {
 	if (spans.length) {
 		parts.push("", "## Recovery pointers");
 		for (const s of spans) parts.push(`- {#${s.code ?? "?"} FOLDED} ${s.tool ?? "?"} · turn ${s.turn} · ${s.log.lines} lines`);
+	}
+	const protectedResults = dedupBy(input.protectedResults ?? [], (b) => b.id);
+	if (protectedResults.length) {
+		parts.push("", "## Protected tool results");
+		for (const b of protectedResults) parts.push("", `### ${b.toolName} (${b.id})`, b.text);
 	}
 	return parts.join("\n");
 }
