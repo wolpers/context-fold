@@ -367,6 +367,7 @@ shadowing when it applies.
 | `CONTEXTFOLD_BUDGET_FRACTION` | `0.75` | Budget = this fraction of the context window… |
 | `CONTEXTFOLD_BUDGET_CAP` | `200000` | …capped at this absolute ceiling (attention degrades at absolute depth). `0`/`off` disables. |
 | `CONTEXTFOLD_TAIL` | `20000` | Protected-tail target: the newest ~N tokens never fold (clamped to half the budget). |
+| `CONTEXTFOLD_PROTECTED_TOOL_RESULTS` | _(empty)_ | Comma-separated, case-sensitive tool names whose results are excluded from future folds, e.g. `activate_skill`. |
 | `CONTEXTFOLD_CACHE_EXPIRY` | `off` | Fold eligible blocks outside the protected tail when the model-declared prompt-cache TTL has elapsed before a request. |
 | `CONTEXTFOLD_CACHE_TTL_MS` | `0` | Fallback TTL when the model declares none; `0`/`auto` uses model metadata. Set it long: a short value folds warm caches. |
 | `CONTEXTFOLD_COMPACT` | `det` | Hard-compaction answer: `det` = deterministic seed-index summary; `native` = Pi stock. |
@@ -376,6 +377,10 @@ shadowing when it applies.
 | `CONTEXTFOLD_CONFIRM_COLD_PROMPT` | `off` | `on` enables interactive pre-request confirmation. |
 | `CONTEXTFOLD_DEBUG` | _(off)_ | One-line fold/cache summary to stderr each turn. |
 | `CONTEXTFOLD_DUMP` | _(unset)_ | Debug/e2e seam: write each turn's outgoing (folded) view to this JSON path. |
+
+Set **Protected tool results** in Settings or use
+`CONTEXTFOLD_PROTECTED_TOOL_RESULTS=activate_skill` to keep those results raw. The setting does
+not undo previously frozen folds; use `unfold` for those. Hard compaction remains separate.
 
 The **Cache inactivity warning (minutes)** menu row names the selected Pi provider. Edits to
 that row save a provider-specific override. Unconfigured providers use the fallback above.

@@ -78,6 +78,7 @@ export default function contextFold(pi: ExtensionAPI): void {
 			budgetFraction: DEFAULT_CONFIG.budgetFraction,
 			absoluteTokenCap: DEFAULT_CONFIG.absoluteTokenCap,
 			tailTarget: DEFAULT_CONFIG.tailTarget,
+			protectedToolResults: DEFAULT_CONFIG.protectedToolResults,
 			...configFromEnv(saved),
 		});
 	};

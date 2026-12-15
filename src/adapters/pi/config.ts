@@ -16,7 +16,7 @@ export type CompactMode = "det" | "native";
 /** Footer status line: `full` adds the trigger gauge; `compact` shows the count and warnings only. */
 export type FooterFormat = "full" | "compact";
 
-export type KnobValue = number | CompactMode | FooterFormat | FoldMode | "on" | "off";
+export type KnobValue = number | string;
 
 /** Settings persisted by the /context-fold config menu (same keys in the JSON file). */
 export interface SavedSettings {
@@ -27,6 +27,7 @@ export interface SavedSettings {
 	budgetFraction?: number;
 	budgetCap?: number;
 	tail?: number;
+	protectedToolResults?: string;
 	compact?: CompactMode;
 	footerFormat?: FooterFormat;
 	reconTokens?: number;
@@ -182,6 +183,16 @@ export const KNOBS: readonly KnobSpec[] = [
 		format: plain,
 	},
 	{
+		key: "protectedToolResults",
+		env: "CONTEXTFOLD_PROTECTED_TOOL_RESULTS",
+		label: "Protected tool results",
+		hint: "comma-separated exact tool names whose results stay raw; 'default' clears the saved list",
+		def: "",
+		live: true,
+		parse: (raw) => raw.split(",").map((name) => name.trim()).filter(Boolean).join(","),
+		format: plain,
+	},
+	{
 		key: "compact",
 		env: "CONTEXTFOLD_COMPACT",
 		label: "Hard compaction",
@@ -324,6 +335,10 @@ export function configFromEnv(saved: SavedSettings = {}): Partial<FoldConfig> {
 	if (cap.source !== "default") cfg.absoluteTokenCap = cap.value as number;
 	const tail = resolveKnob(knob("tail"), saved);
 	if (tail.source !== "default") cfg.tailTarget = tail.value as number;
+	const protectedTools = resolveKnob(knob("protectedToolResults"), saved);
+	if (protectedTools.source !== "default") {
+		cfg.protectedToolResults = String(protectedTools.value).split(",").filter(Boolean);
+	}
 	if (debugEnabled()) cfg.debug = true;
 	return cfg;
 }

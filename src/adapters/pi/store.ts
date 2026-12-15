@@ -38,6 +38,8 @@ export interface FoldConfig {
 	absoluteTokenCap: number;
 	/** Protected-tail token target — the newest ~N tokens are never folded. */
 	tailTarget: number;
+	/** Exact tool names whose results are excluded from future folds. */
+	protectedToolResults: readonly string[];
 	/** Fallback context window when the host can't report one. */
 	defaultContextWindow: number;
 	/** Emit a one-line fold summary to stderr each turn. */
@@ -48,6 +50,7 @@ export const DEFAULT_CONFIG: FoldConfig = {
 	budgetFraction: 0.75,
 	absoluteTokenCap: 200_000,
 	tailTarget: 20_000,
+	protectedToolResults: [],
 	defaultContextWindow: DEFAULT_CONTEXT_WINDOW,
 	debug: false,
 };
@@ -633,7 +636,7 @@ export class ContextFoldEngine {
 				kind: b.kind,
 				tokens: b.tokens,
 				foldedTokens,
-				held: this.unfolded.has(b.id) || firstDelivery.has(b.id) || this.foldRejected.has(b.id),
+				held: this.unfolded.has(b.id) || firstDelivery.has(b.id) || this.foldRejected.has(b.id) || (!frozen && this.isProtectedToolResult(b)),
 				frozen,
 				protected: i >= protectFrom,
 			};
@@ -664,6 +667,10 @@ export class ContextFoldEngine {
 		return this.detCache.get(b.id)!.tokens;
 	}
 
+	private isProtectedToolResult(b: WireBlock): boolean {
+		return b.kind === "tool_result" && b.toolName !== undefined && this.cfg.protectedToolResults.includes(b.toolName);
+	}
+
 	/**
 	 * Lower the policy's `FoldCommand[]` into wire ops. The engine is the SOLE author of both the
 	 * digest text and its `{#code FOLDED}` tag. Single disposition: a fold on a protected, held,
@@ -683,6 +690,7 @@ export class ContextFoldEngine {
 				isDurableId(id) &&
 				wireFoldable(b) &&
 				!firstDelivery.has(id) &&
+				!this.isProtectedToolResult(b) &&
 				!protectedAt(id) &&
 				!this.unfolded.has(id) &&
 				!this.foldRejected.has(id) &&

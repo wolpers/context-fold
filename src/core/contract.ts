@@ -27,7 +27,7 @@ export interface ViewBlock {
 	tokens: number;
 	/** Token cost if folded — digest size for a foldable kind, full tokens for a non-foldable kind. */
 	foldedTokens: number;
-	/** The agent unfolded this block; it is protected from re-folding for the rest of the session. */
+	/** Held raw (e.g. unfolded, awaiting first delivery, or excluded by configuration). */
 	held: boolean;
 	/**
 	 * Frozen by a committed prefix-stable layer: this block's substitution bytes are fixed for the

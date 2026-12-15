@@ -6,7 +6,7 @@ import { describe, it, expect } from "vitest";
 import { ContextFoldEngine } from "../src/adapters/pi/store";
 import { FoldLadderPolicy } from "../src/core/policy/fold-ladder";
 import type { AgentMessage } from "../src/core/block";
-import { user, assistantWithCalls, toolResult, bigResult, isBalanced, liveTokensOf } from "./helpers";
+import { user, assistantText, assistantWithCalls, toolResult, bigResult, isBalanced, liveTokensOf } from "./helpers";
 
 /** Build an over-budget session: N turns, each a user ask + assistant call + a big tool result. */
 function bigSession(n: number): AgentMessage[] {
@@ -25,6 +25,45 @@ const CONFIG = { budgetFraction: 0.75, tailTarget: 800, defaultContextWindow: CW
 const CAP = Math.floor(CW * CONFIG.budgetFraction);
 
 describe("fold under budget", () => {
+	it("holds configured tool results outside the tail while folding other results", () => {
+		const engine = new ContextFoldEngine(new FoldLadderPolicy(), {
+			...CONFIG, tailTarget: 0, protectedToolResults: ["activate_skill", "other"],
+		});
+		const messages = [
+			user("start"),
+			assistantWithCalls([{ id: "skill", name: "activate_skill" }, { id: "read", name: "read" }]),
+			bigResult("skill", 80, "activate_skill"),
+			bigResult("read", 80),
+			assistantText("done"),
+			user("continue"),
+		];
+		const view = engine.viewFor(messages, CW);
+		expect(view.blocks.find(b => b.id === "r:skill")?.held).toBe(true);
+		expect(view.blocks.find(b => b.id === "r:read")?.held).toBe(false);
+		const out = engine.process(messages, { contextWindow: CW, tokens: 7_900 });
+		expect(out[2]).toEqual(messages[2]);
+		expect(JSON.stringify(out[3])).toContain("FOLDED");
+	});
+
+	it("enforces configured protection against a policy that requests every block and honors live changes", () => {
+		const engine = new ContextFoldEngine({
+			id: "all", label: "all", conduct: view => [{ kind: "fold", ids: view.blocks.map(b => b.id) }],
+		}, { ...CONFIG, tailTarget: 0, protectedToolResults: ["activate_skill"] });
+		const messages = [
+			user("start"),
+			assistantWithCalls([{ id: "skill", name: "activate_skill" }]),
+			bigResult("skill", 80, "activate_skill"),
+			assistantText("done"),
+			user("continue"),
+		];
+		expect(engine.process(messages, CW)[2]).toEqual(messages[2]);
+		engine.setConfig({ protectedToolResults: [] });
+		const folded = engine.process(messages, CW);
+		expect(JSON.stringify(folded[2])).toContain("FOLDED");
+		engine.setConfig({ protectedToolResults: ["activate_skill"] });
+		expect(engine.process(messages, CW)).toEqual(folded);
+	});
+
 	it("folds cold blocks to digests and drives liveTokens to ≤ cap", () => {
 		const engine = new ContextFoldEngine(new FoldLadderPolicy(), CONFIG);
 		const messages = bigSession(12);

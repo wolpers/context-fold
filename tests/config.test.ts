@@ -128,6 +128,16 @@ describe("parseSavedSettings", () => {
 });
 
 describe("saved settings flow into the config builders", () => {
+	it("resolves protected tool names with env precedence, including an empty override", () => {
+		setEnv("CONTEXTFOLD_PROTECTED_TOOL_RESULTS", undefined);
+		const saved = parseSavedSettings({ protectedToolResults: " activate_skill, other_tool " });
+		expect(configFromEnv(saved).protectedToolResults).toEqual(["activate_skill", "other_tool"]);
+		setEnv("CONTEXTFOLD_PROTECTED_TOOL_RESULTS", "third, activate_skill");
+		expect(configFromEnv(saved).protectedToolResults).toEqual(["third", "activate_skill"]);
+		setEnv("CONTEXTFOLD_PROTECTED_TOOL_RESULTS", "");
+		expect(configFromEnv(saved).protectedToolResults).toEqual([]);
+	});
+
 	const savedCfg: SavedSettings = {
 		budgetFraction: 0.5,
 		budgetCap: 100_000,

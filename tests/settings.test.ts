@@ -73,6 +73,13 @@ describe("runSettingsMenu", () => {
 	const apply = (s: SavedSettings) => applied.push(s);
 	beforeEach(() => applied.splice(0));
 
+	it("saves and clears a list of protected tool results", async () => {
+		const ui = scriptedUi(["Protected tool results", "activate_skill, read", "Protected tool results", "default", "Done"]);
+		await runSettingsMenu(ui, apply, file);
+		expect(applied).toEqual([{ protectedToolResults: "activate_skill,read" }, {}]);
+		expect(loadSavedSettings(file)).toEqual({});
+	});
+
 	it("edits a numeric knob: persists, live-applies, reports", async () => {
 		const ui = scriptedUi(["Budget fraction", "0.5", "Done"]);
 		await runSettingsMenu(ui, apply, file);
